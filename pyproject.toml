@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autolytics"
+version = "0.1.0"
+description = "Point it at any tabular data. Get it cleaned, analysed and charted, from a CLI or a web dashboard."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "pandas>=2.1",
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "plotly>=5.20",
+  "jinja2>=3.1",
+  "typer>=0.12",
+  "rich>=13",
+  "openpyxl>=3.1",
+  "pyarrow>=14",
+  "pyyaml>=6",
+  "lxml>=5",
+]
+
+[project.optional-dependencies]
+dashboard = ["streamlit>=1.50"]
+legacy = ["xlrd>=2"]
+dev = ["pytest>=8", "streamlit>=1.50"]
+
+[project.scripts]
+autolytics = "autolytics.cli:app"
+
+[tool.setuptools]
+packages = ["autolytics"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,9 @@
+# autolytics run data.csv --config examples/config.yaml
+title: Clinic visits analysis
+target: systolic_bp          # focus the analysis on one column (optional)
+anonymize: hash              # none | hash | drop  (names, phones, emails, national IDs)
+outlier_method: iqr          # iqr | zscore | none
+clip_outliers: false         # flag outliers but keep the values
+numeric_impute: median       # median | mean | none
+categorical_impute: Unknown  # fill text, or "mode", or "none"
+missing_drop_col_threshold: 0.6

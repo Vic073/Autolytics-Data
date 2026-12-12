@@ -1,0 +1,12 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+# Never commit real records. Keep data and generated outputs local.
+data/
+autolytics_output/
+autolytics_demo/
+*.sqlite
+*.db
