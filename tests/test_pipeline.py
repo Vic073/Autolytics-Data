@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
-from autolytics import Config, clean, load_data, run
+from autolytics import Config, load_data, run
 from autolytics.cli import app
 from autolytics.privacy import detect_pii
 from autolytics.sample import make_messy_health_data
@@ -51,6 +51,7 @@ def test_outputs_written(result):
     assert result.outputs["report"].exists() and result.outputs["report"].stat().st_size > 100_000
     log = json.loads(result.outputs["log_json"].read_text())
     assert log["rows_in"] == 168 and log["log"]
+    assert result.validation is not None and 0 < result.validation.score <= 100
 
 
 def test_insights_present(result):
@@ -97,9 +98,22 @@ def test_pii_detection_and_anonymise(tmp_path):
     assert r2.cleaned.df["full_name"].astype(str).str.startswith("anon_").all() or "full_name" in r2.cleaned.df
 
 
-def test_target_ranking(messy):
-    r = run(messy, config=Config(target="systolic_bp"))
+def test_target_ranking_and_modeling(messy, tmp_path):
+    r = run(messy, tmp_path, config=Config(target="systolic_bp"))
     assert r.analysis.target_ranking[0]["feature"] in {"diastolic_bp", "age_yrs"}
+    assert r.modeling is not None
+    assert len(r.modeling.models) == 5
+    assert "model_metrics" in r.outputs and r.outputs["model_metrics"].exists()
+    assert "best_model" in r.outputs and r.outputs["best_model"].exists()
+    html = r.outputs["report"].read_text(encoding="utf-8")
+    assert "Regression leaderboard" in html
+
+
+def test_non_numeric_target_skips_modeling_gracefully(messy):
+    r = run(messy, config=Config(target="diagnosis"))
+    assert r.modeling is None
+    assert r.analysis.target_ranking
+    assert any("not numeric" in i["text"].lower() for i in r.analysis.insights)
 
 
 def test_unknown_config_key_rejected():
@@ -111,9 +125,19 @@ def test_cli(tmp_path):
     runner = CliRunner()
     src = tmp_path / "h.csv"
     make_messy_health_data().to_csv(src, index=False)
-    r = runner.invoke(app, ["run", str(src), "-o", str(tmp_path / "o"), "--anonymize", "hash"])
+    r = runner.invoke(app, ["run", str(src), "-o", str(tmp_path / "o"), "-t", "systolic_bp", "--anonymize", "hash"])
     assert r.exit_code == 0, r.output
     assert (tmp_path / "o" / "h_report.html").exists()
+    assert (tmp_path / "o" / "h_systolic_bp_best_model.joblib").exists()
+
+    # Predict CLI on saved bundle
+    pred_out = tmp_path / "preds.csv"
+    rp = runner.invoke(app, ["predict", str(tmp_path / "o" / "h_systolic_bp_best_model.joblib"), str(src), "-o", str(pred_out)])
+    assert rp.exit_code == 0, rp.output
+    assert pred_out.exists()
+    scored = pd.read_csv(pred_out)
+    assert "predicted_systolic_bp" in scored.columns
+
     r = runner.invoke(app, ["profile", str(src)])
     assert r.exit_code == 0 and "systolic_bp" in r.output
     r = runner.invoke(app, ["run", str(tmp_path / "missing.csv")])
